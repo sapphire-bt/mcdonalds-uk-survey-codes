@@ -1,6 +1,6 @@
 # McDonald's receipt code analysis (unofficial)
 
-An attempt to reverse engineer the 12 digit codes found on McDonald's receipts used for the [Food for Thoughts](https://www.mcdfoodforthoughts.com/) survey.
+An attempt to reverse engineer the survey codes printed on McDonald's UK receipts.
 
 > [!IMPORTANT]
 > **Disclaimer**
@@ -17,119 +17,123 @@ _Polite notice to McLawyers:_ the french fries emoji, 🍟, is not McDonald's in
 
 ## How to use
 
-Call the script with the following arguments:
-
 ```shell
-python get_code.py --store-id 1553 --order-id 1743 --purchased "2023-03-14 16:48"
+python src/get_code.py encode --store-id 1553 --order-id 42 --purchased "2026-11-20 12:34" --reg 21 --total 5.99
 ```
 
-The above will reproduce a known historical code, `7ZWW-NGH3-ZFWJ`, as shown in the following receipt:
+This prints `CC7ZW-FQHKB-YHMCB-RCCCJ-YCMQP`. The above details are made up and not taken from a real receipt.
 
-![Receipt showing code 7ZWW-NGH3-ZFWJ](./assets/7ZWW-NGH3-ZFWJ.jpg)
+| Argument            | Meaning                                             |
+| -                   | -                                                   |
+| `-s`, `--store-id`  | Store ID.                                           |
+| `-o`, `--order-id`  | Order number. Only the last two digits are encoded. |
+| `-p`, `--purchased` | Date and time as `"YYYY-MM-DD HH:MM"`.              |
+| `-t`, `--total`     | Order total in pounds, e.g. `5.99`.                 |
+| `-r`, `--reg`       | The `REG` number on the receipt. Defaults to 20.    |
+| `-d`, `--dining`    | `eat-in` or `takeaway` (the default).               |
+| `--source`          | `counter`, `drive-thru` or `kiosk`.                 |
 
-Note the receipt contains `REG 20` - this is the default value used in the script, but not all receipts have the same value.
+To read the details back out of a code:
 
-## Algorithm speculation
+```shell
+python src/get_code.py decode CC7ZW-FQHKB-YHMCB-RCCCJ-YCMQP
+```
 
-The survey code above appears to be broken down as follows:
+```text
+Store ID:     1553
+Purchased:    2026-11-20 12:34
+Dining:       1 (takeaway)
+Reg:          21
+Order source: 8 (kiosk)
+Total:        5.99
+Order number: 42 (last two digits)
+```
 
-| Code    | Decimal   | Meaning                                                                                                                                  |
-| -       | -         | -                                                                                                                                        |
-| `7ZW`   | 1553      | Store ID.                                                                                                                                |
-| `WNG`   | 2043      | Usually seems to be a combination of the "reg" number multiplied by 100 + the order ID's last two digits. In this case: (20 * 100) + 43. |
-| `H3ZFW` | 3,742,128 | Date/time of purchase (represented as number of minutes since `2016-02-01 00:00`).                                                       |
-| `J`     | 23        | Check digit (Luhn mod _N_ algorithm; uses 25 as a base).                                                                                 |
+A code with a wrong check digit is rejected; add `--no-verify` to decode it anyway.
+
+## Speculation
 
 Values are encoded using the following base 25 system:
 
 <table>
-    <tbody>
-        <tr>
-            <th>Decimal</th>
-            <td>0</td>
-            <td>1</td>
-            <td>2</td>
-            <td>3</td>
-            <td>4</td>
-            <td>5</td>
-            <td>6</td>
-            <td>7</td>
-            <td>8</td>
-            <td>9</td>
-            <td>10</td>
-            <td>11</td>
-            <td>12</td>
-            <td>13</td>
-            <td>14</td>
-            <td>15</td>
-            <td>16</td>
-            <td>17</td>
-            <td>18</td>
-            <td>19</td>
-            <td>20</td>
-            <td>21</td>
-            <td>22</td>
-            <td>23</td>
-            <td>24</td>
-        </tr>
-        <tr>
-            <th>Base 25</th>
-            <td>C</td>
-            <td>M</td>
-            <td>7</td>
-            <td>W</td>
-            <td>D</td>
-            <td>6</td>
-            <td>N</td>
-            <td>4</td>
-            <td>R</td>
-            <td>H</td>
-            <td>F</td>
-            <td>9</td>
-            <td>Z</td>
-            <td>L</td>
-            <td>3</td>
-            <td>X</td>
-            <td>K</td>
-            <td>Q</td>
-            <td>G</td>
-            <td>V</td>
-            <td>P</td>
-            <td>B</td>
-            <td>T</td>
-            <td>J</td>
-            <td>Y</td>
-        </tr>
-    </tbody>
+  <tbody>
+    <tr>
+      <th>Decimal</th>
+      <td>0</td>
+      <td>1</td>
+      <td>2</td>
+      <td>3</td>
+      <td>4</td>
+      <td>5</td>
+      <td>6</td>
+      <td>7</td>
+      <td>8</td>
+      <td>9</td>
+      <td>10</td>
+      <td>11</td>
+      <td>12</td>
+      <td>13</td>
+      <td>14</td>
+      <td>15</td>
+      <td>16</td>
+      <td>17</td>
+      <td>18</td>
+      <td>19</td>
+      <td>20</td>
+      <td>21</td>
+      <td>22</td>
+      <td>23</td>
+      <td>24</td>
+    </tr>
+    <tr>
+      <th>Base 25</th>
+      <td>C</td>
+      <td>M</td>
+      <td>7</td>
+      <td>W</td>
+      <td>D</td>
+      <td>6</td>
+      <td>N</td>
+      <td>4</td>
+      <td>R</td>
+      <td>H</td>
+      <td>F</td>
+      <td>9</td>
+      <td>Z</td>
+      <td>L</td>
+      <td>3</td>
+      <td>X</td>
+      <td>K</td>
+      <td>Q</td>
+      <td>G</td>
+      <td>V</td>
+      <td>P</td>
+      <td>B</td>
+      <td>T</td>
+      <td>J</td>
+      <td>Y</td>
+    </tr>
+  </tbody>
 </table>
 
-## New 25 character format (November 2026)
+UK receipts now print a 25 character code in five groups of five, for use at tellthearches.co.uk. The earliest receipt seen with one is dated 31 October 2026; the actual rollout date is not known. The format uses the same base 25 alphabet and the same check digit algorithm as the 12 character code, with a layout close to the Estonia / Hungary variant below.
 
-> [!NOTE]
-> Preliminary: based on a single receipt. Two fields are not yet understood, and `get_code.py` does not generate this format. See [issue #24](https://github.com/sapphire-bt/mcdonalds-uk-survey-codes/issues/24).
+Each field has a fixed width and is left-padded with `C` (zero). The example code above breaks down as follows:
 
-From November 2026, UK receipts print a 25 character code in five groups of five, for use at tellthearches.co.uk. It uses the same base 25 alphabet and the same check digit algorithm as the 12 character code, with a layout close to the Estonia / Hungary variant below.
+| Code      | Decimal    | Meaning                             | Notes                                                                                                                   |
+| -         | -          | -                                   | -                                                                                                                       |
+| `CC7ZW`   | 1553       | Store ID                            |                                                                                                                         |
+| `FQHKBYH` | 2611201234 | Date/time (YYMMDDHHmm)              | Usually a few minutes before the time in the receipt header.                                                            |
+| `M`       | 1          | Eat in / takeaway (probably)        | 0 = `IN Total`, 1 = `OUT Total` on the receipt. Changes between orders taken at the same till.                          |
+| `CB`      | 21         | Reg                                 | The survey appears to use it to pick questions (reg 21 was asked about table service or front counter, reg 20 was not). |
+| `R`       | 8          | Order source (probably)             | 0 = counter till, 1 = drive-thru, 8 = kiosk.                                                                            |
+| `CCCJY`   | 599        | Total in pence                      |                                                                                                                         |
+| `CMQ`     | 42         | Last two digits of the order number |                                                                                                                         |
+| `P`       | 20         | Check digit                         | Luhn mod _N_ algorithm in base 25, over the first 24 characters.                                                        |
 
-The example below is not from a real receipt, but is laid out the same way as the one observed:
+No other values have yet been seen for the two "probably" fields. The survey accepts other values for both without any visible change, and `get_code.py` accepts anything from 0 to 24.
 
-`CC7ZW-FQHKB-YHMCB-RCCCJ-YCMQP`
-
-| Code      | Decimal    | Meaning                |
-| -         | -          | -                      |
-| `CC7ZW`   | 1553       | Store ID               |
-| `FQHKBYH` | 2611201234 | Date/time (YYMMDDHHmm) |
-| `M`       | 1          | Unknown                |
-| `CB`      | 21         | Reg                    |
-| `R`       | 8          | Unknown                |
-| `CCCJY`   | 599        | Total in pence         |
-| `CMQ`     | 42         | Order number           |
-| `P`       | 20         | Check digit            |
-
-Notes:
-
-* The encoded time was one minute earlier than the time printed in the receipt header, as with Germany.
-* The two unknown fields were 1 and 8 on the observed receipt (an in-restaurant order at reg 21). The survey accepts other values for both without any visible change.
-* The survey uses the reg number to decide which questions to ask: reg 21 was asked whether the order was received by table service or at the front counter, while reg 20 (seen on drive-thru receipts) was not.
+The 12 character format that UK receipts printed before this one is described in the archive folder.
 
 ## Other algorithms
 
@@ -137,8 +141,8 @@ Speculation for other countries is presented below. Not all values are currently
 
 ### 🇩🇪 Germany
 
-| Code length | Encoding scheme |
-| -           | -               |
+| Code length | Encoding scheme                          |
+| -           | -                                        |
 | 12          | Base 36 followed by a keyed cyclic shift |
 
 This structure was reproduced across eight clearly legible receipts from three
@@ -154,16 +158,16 @@ The code is derived from an 18-digit decimal value with the following layout:
 SSSS MM DD hh mm PP OO CC
 ```
 
-| Value  | Meaning |
-| -      | -       |
-| `0554` | Store ID |
-| `08`   | Month |
-| `07`   | Day |
-| `14`   | Hour |
-| `38`   | Minute |
-| `25`   | POS/register ID |
+| Value  | Meaning                             |
+| -      | -                                   |
+| `0554` | Store ID                            |
+| `08`   | Month                               |
+| `07`   | Day                                 |
+| `14`   | Hour                                |
+| `38`   | Minute                              |
+| `25`   | POS/register ID                     |
 | `31`   | Last two digits of the order number |
-| `20`   | Check value |
+| `20`   | Check value                         |
 
 The year is not included. The encoded time appears to be the order, payment, or
 fiscal-record time, which can be one or two minutes earlier than the time printed
